@@ -60,17 +60,42 @@ if [ -f "$CONFIG" ]; then
   python3 - "$CONFIG" <<'PY' >"$TMP_ROOT/config.out" 2>"$TMP_ROOT/config.err"
 import json, sys
 cfg=json.load(open(sys.argv[1]))
-checks={
-  'skills.entries.xurl.enabled': cfg.get('skills',{}).get('entries',{}).get('xurl',{}).get('enabled') is True,
-  'plugins.entries.xai.enabled': cfg.get('plugins',{}).get('entries',{}).get('xai',{}).get('enabled') is True,
-  'plugins.entries.xai.config.xSearch.enabled': cfg.get('plugins',{}).get('entries',{}).get('xai',{}).get('config',{}).get('xSearch',{}).get('enabled') is True,
-  'tools.alsoAllow includes x_search': 'x_search' in cfg.get('tools',{}).get('alsoAllow',[]),
-}
-for name, passed in checks.items():
-    print(('OK ' if passed else 'NO ') + name)
-sys.exit(0 if all(checks.values()) else 1)
+plugins = cfg.get('plugins', {})
+xai = plugins.get('entries', {}).get('xai', {})
+xsearch = xai.get('config', {}).get('xSearch', {})
+tools = cfg.get('tools', {})
+allow = tools.get('allow')
+deny = tools.get('deny', [])
+
+plugin_allow = plugins.get('allow')
+plugin_enabled = (
+    xai.get('enabled') is not False and
+    (not isinstance(plugin_allow, list) or 'xai' in plugin_allow)
+)
+cross_provider_enabled = xsearch.get('enabled') is True
+cross_provider_disabled = xsearch.get('enabled') is False
+policy_denies = 'x_search' in deny or 'group:web' in deny
+policy_allows = (
+    not policy_denies and
+    (not isinstance(allow, list) or 'x_search' in allow or 'group:web' in allow)
+)
+
+print(('OK ' if plugin_enabled else 'NO ') + 'xAI plugin enabled')
+if cross_provider_enabled:
+    print('OK cross-provider x_search enabled')
+elif cross_provider_disabled:
+    print('NO cross-provider x_search explicitly disabled')
+else:
+    print('NATIVE cross-provider x_search not enabled; native xAI/Grok only')
+print(('OK ' if policy_allows else 'NO ') + 'tool policy allows x_search')
+
+sys.exit(0 if plugin_enabled and cross_provider_enabled and policy_allows else 1)
 PY
-  if grep -q '^NO ' "$TMP_ROOT/config.out"; then warn "OpenClaw config is missing some X surfaces" "$(cat "$TMP_ROOT/config.out")"; else ok "OpenClaw config enables xurl + xAI x_search surfaces"; fi
+  if grep -Eq '^(NO|NATIVE) ' "$TMP_ROOT/config.out"; then
+    warn "OpenClaw x_search exposure needs attention" "$(cat "$TMP_ROOT/config.out")"
+  else
+    ok "OpenClaw enables cross-provider x_search"
+  fi
 else
   warn "OpenClaw config not found" "$CONFIG"
 fi

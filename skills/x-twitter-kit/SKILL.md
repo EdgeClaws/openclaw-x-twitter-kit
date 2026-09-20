@@ -68,6 +68,9 @@ Access context:
    - Use for ordinary "search Twitter/X", broad semantic discovery, thread/media-aware search, and find/summarize/cite workflows.
    - Preferred auth is OpenClaw's signed-in xAI/Grok OAuth profile from auth profiles. Check with `openclaw models auth list --provider xai`.
    - Auth fallback order should be OAuth profile first, then `XAI_API_KEY`, then `plugins.entries.xai.config.webSearch.apiKey` only when OAuth is unavailable.
+   - Native xAI/Grok models can receive `x_search` when credentials resolve and `xSearch.enabled` is omitted. To expose the same xAI-backed search tool to a known GPT/Codex, Claude, or other non-xAI provider, set `plugins.entries.xai.config.xSearch.enabled` to `true`.
+   - Do not route ordinary searches through a Grok child by default. Let the active capable reasoning model call `x_search` directly; use Grok only when the user requests it or repeatable evidence justifies an X-specific specialist pass.
+   - `x_search` is public xAI-backed discovery. It does not sign into an X account and cannot replace `xurl` for timelines, bookmarks, DMs, posts, or other account actions.
    - Not a replacement for bookmarks, account actions, posting, metrics, or paginated structured ingestion.
 
 3. **xurl (primary authenticated account transport)**
@@ -182,3 +185,9 @@ Template files:
 ## Common pitfall
 
 `http://localhost:8080/callback` means the browser user's machine, not the VPS. On a headless VPS, either use an SSH tunnel deliberately or prefer a temporary public callback proxy.
+
+Another common pitfall is treating a missing `x_search` tool as one generic auth
+failure. Diagnose these layers separately: xAI credential resolution, xAI plugin
+enablement, `xSearch.enabled: true` for cross-provider exposure, and any tool
+allow/deny policy. An omitted `xSearch.enabled` is valid for native Grok but does
+not expose the tool to GPT/Codex or Claude.

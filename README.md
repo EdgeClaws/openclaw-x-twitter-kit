@@ -53,6 +53,7 @@ This is a **technical v0 kit**, not a hosted service or one-click consumer insta
 - Route by **capability** first: exact tweet read, search, bookmarks, DMs, posting, media, or broad discovery may require different auth contexts.
 - Monitor known public accounts with Peeper before spending X API or xAI calls.
 - For ordinary "search Twitter/X", research, summaries, and cited discovery, prefer OpenClaw/xAI `x_search` through the signed-in xAI/Grok auth profile. Do not spend X API credits or reach for an xAI API-key fallback unless OAuth is unavailable.
+- Prefer direct cross-provider `x_search` from the active capable GPT/Codex or Claude model when enabled; retrieval still runs through xAI. Do not add a default Grok child escalation policy.
 - Treat `xurl` as an external credential adapter. This kit shells out to `xurl`; it does **not** parse, mutate, upload, or own `~/.xurl`.
 - Keep durable Twitter memory/cache layers explicit. Peeper provides the bundled known-account cache path; larger analysis memory should still live in your own project state.
 - Keep public/mutating actions approval-gated even when auth is healthy.
@@ -144,6 +145,11 @@ Additional docs:
    openclaw models auth login --provider xai --device-code
    ```
 
+   Native xAI/Grok models can use `x_search` with `xSearch.enabled` omitted.
+   To expose it directly to a known non-xAI reasoning provider such as
+   GPT/Codex or Claude, set
+   `plugins.entries.xai.config.xSearch.enabled: true`; see the config template.
+
 6. Run OAuth2 auth for X account surfaces:
 
    ```bash
@@ -212,6 +218,8 @@ matrix for the doctor. It exercises:
 - Expected-user mismatch failure behavior.
 - Malformed xAI auth JSON.
 - Missing and partial OpenClaw config surfaces.
+- Native-Grok-only exposure versus explicit cross-provider exposure.
+- Tool-policy blocks that hide `x_search` even when the plugin and auth are healthy.
 - xurl live read failures.
 - Direct bearer HTTP failures.
 - API-key fallback secret-leak canaries.

@@ -2,6 +2,7 @@
 // Do not commit real API keys.
 {
   tools: {
+    // Needed only when your tool profile/allowlist would otherwise omit it.
     alsoAllow: ["x_search"],
   },
   plugins: {
@@ -19,6 +20,8 @@
             baseUrl: "https://api.x.ai/v1",
           },
           xSearch: {
+            // Opt in to direct calls from known non-xAI providers such as
+            // GPT/Codex or Claude. Omit for native xAI/Grok-only exposure.
             enabled: true,
             baseUrl: "https://api.x.ai/v1",
             inlineCitations: false,

@@ -277,6 +277,43 @@ write_partial_config() {
 JSON
 }
 
+write_native_only_config() {
+  local dir="$1"
+  cat >"$dir/openclaw.json" <<'JSON'
+{
+  "plugins": {
+    "entries": {
+      "xai": {
+        "enabled": true,
+        "config": {}
+      }
+    }
+  }
+}
+JSON
+}
+
+write_policy_blocked_config() {
+  local dir="$1"
+  cat >"$dir/openclaw.json" <<'JSON'
+{
+  "plugins": {
+    "entries": {
+      "xai": {
+        "enabled": true,
+        "config": {
+          "xSearch": { "enabled": true }
+        }
+      }
+    }
+  },
+  "tools": {
+    "allow": ["read"]
+  }
+}
+JSON
+}
+
 new_case_dir() {
   local dir
   dir="$(mktemp -d "${TMPDIR:-/tmp}/xtk-test.XXXXXX")"
@@ -423,9 +460,39 @@ case_partial_openclaw_config_surfaces() {
     XTK_TEST_XAI_AUTH=ok \
     XTK_TEST_REQUIRE_EMPTY_XAI_API_KEY=1 \
     XTK_SKIP_XURL_LIVE=1
-  assert_contains "$dir/out" "OpenClaw config is missing some X surfaces" "partial config warning"
-  assert_contains "$dir/out" "NO plugins.entries.xai.enabled" "partial config reports xai disabled"
+  assert_contains "$dir/out" "OpenClaw x_search exposure needs attention" "partial config warning"
+  assert_contains "$dir/out" "NO xAI plugin enabled" "partial config reports xai disabled"
   assert_contains "$dir/out" "Summary: 9 passed, 3 warnings, 0 failed" "partial config summary"
+  assert_no_mutating_xurl_calls "$dir"
+  rm -rf "$dir"
+}
+
+case_native_only_xsearch_exposure() {
+  local dir
+  dir="$(new_case_dir)"
+  write_native_only_config "$dir"
+  run_doctor "$dir" \
+    XTK_TEST_XAI_AUTH=ok \
+    XTK_TEST_REQUIRE_EMPTY_XAI_API_KEY=1 \
+    XTK_SKIP_XURL_LIVE=1
+  assert_contains "$dir/out" "NATIVE cross-provider x_search not enabled; native xAI/Grok only" "native-only exposure reported distinctly"
+  assert_contains "$dir/out" "OK xAI plugin enabled" "native-only exposure keeps plugin diagnosis separate"
+  assert_contains "$dir/out" "Summary: 9 passed, 3 warnings, 0 failed" "native-only config summary"
+  assert_no_mutating_xurl_calls "$dir"
+  rm -rf "$dir"
+}
+
+case_tool_policy_blocks_xsearch() {
+  local dir
+  dir="$(new_case_dir)"
+  write_policy_blocked_config "$dir"
+  run_doctor "$dir" \
+    XTK_TEST_XAI_AUTH=ok \
+    XTK_TEST_REQUIRE_EMPTY_XAI_API_KEY=1 \
+    XTK_SKIP_XURL_LIVE=1
+  assert_contains "$dir/out" "OK cross-provider x_search enabled" "policy-blocked config keeps exposure diagnosis separate"
+  assert_contains "$dir/out" "NO tool policy allows x_search" "tool policy block reported distinctly"
+  assert_contains "$dir/out" "Summary: 9 passed, 3 warnings, 0 failed" "tool-policy config summary"
   assert_no_mutating_xurl_calls "$dir"
   rm -rf "$dir"
 }
@@ -540,6 +607,10 @@ TESTS_RUN=$((TESTS_RUN+1))
 case_missing_openclaw_config
 TESTS_RUN=$((TESTS_RUN+1))
 case_partial_openclaw_config_surfaces
+TESTS_RUN=$((TESTS_RUN+1))
+case_native_only_xsearch_exposure
+TESTS_RUN=$((TESTS_RUN+1))
+case_tool_policy_blocks_xsearch
 TESTS_RUN=$((TESTS_RUN+1))
 case_xurl_live_read_failure
 TESTS_RUN=$((TESTS_RUN+1))

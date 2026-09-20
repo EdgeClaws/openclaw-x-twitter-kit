@@ -71,6 +71,22 @@ openclaw models auth login --provider xai --device-code
 
 OpenClaw must also expose/configure the xAI plugin and `x_search` tool. See `templates/openclaw-xai-config.patch.json5` for the config shape.
 
+These are separate failure layers:
+
+- **Missing/expired xAI auth:** the tool cannot execute for any reasoning provider. Check `openclaw models auth list --provider xai`, then re-authenticate if refresh fails.
+- **xAI plugin disabled:** `plugins.entries.xai.enabled: false` removes the provider tool surface even if credentials exist.
+- **Cross-provider exposure disabled:** with `plugins.entries.xai.config.xSearch.enabled` omitted, native xAI/Grok models may use `x_search`, but GPT/Codex and Claude do not receive it. Set the value to `true` to opt in; `false` disables it for every provider.
+- **Tool policy blocked:** if `tools.allow` is present it must include `x_search` or `group:web`; `tools.deny` must not block either surface.
+
+Cross-provider changes only which reasoning model can call the tool. Retrieval
+still runs through xAI and still requires xAI credentials. Do not confuse it
+with `xurl`: `x_search` discovers public X content, while `xurl` owns signed-in
+account reads and mutations.
+
+Do not add a default Grok escalation merely because retrieval is xAI-backed.
+Prefer a direct call from the active capable model and reserve Grok for an
+explicit request or a measured X-specific quality advantage.
+
 If an ordinary X research task appears to burn X API credits, check whether the agent used `xurl search` or `/2/tweets/search/recent` instead of `x_search`. Use xurl/direct bearer only when the task needs account context, exact fields, metrics, pagination, bookmarks, posting, or deterministic structured JSON.
 
 ## What not to paste into issues
